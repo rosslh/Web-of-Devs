@@ -114,6 +114,14 @@
         <InfoIcon /> User Submission
       </span>
     {/if}
+    {#if is_admin && entry.health_hidden_at}
+      <span
+        class="entry-subtitle flex mt-0.5 text-red-600 font-medium"
+        title="Hidden from visitors by the daily site check"
+      >
+        <InfoIcon /> Hidden: {entry.health_failure ?? "failing"}
+      </span>
+    {/if}
     {#if showFollowers}
       <span class="entry-subtitle text-slate-500 flex mt-0.5 md:hidden ">
         <FollowersIcon />

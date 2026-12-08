@@ -13,6 +13,7 @@ import { AppService } from './app.service';
 import { GithubService } from './github.service';
 import { MessageConsumer } from './message.consumer';
 import { ScraperService } from './scraper.service.js';
+import { SiteHealthService } from './site-health.service';
 
 import { AuthService } from './auth/auth.service';
 import { AuthController } from './auth/auth.controller';
@@ -23,7 +24,7 @@ import { PassportModule } from '@nestjs/passport';
 const enableScheduledScraper = process.env.ENABLE_SCHEDULED_SCRAPER === 'true';
 const scraperImports = enableScheduledScraper ? [ScheduleModule.forRoot()] : [];
 const scraperProviders = enableScheduledScraper
-  ? [MessageConsumer, ScraperService]
+  ? [MessageConsumer, ScraperService, SiteHealthService]
   : [];
 
 @Module({

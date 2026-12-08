@@ -33,4 +33,7 @@ export interface EntryData {
   status: string;
   user_removed: boolean;
   website_url: string;
+  // Admins only: set while the daily site check hides the entry from visitors.
+  health_failure?: string | null;
+  health_hidden_at?: string | null;
 }

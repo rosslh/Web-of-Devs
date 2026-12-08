@@ -4,6 +4,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { AuthedUser, ReviewStatus } from './app.controller';
 import { nameCase } from '@foundernest/namecase';
+import { healthAfterUrlChange } from './site-health';
 
 type BaseUpsertUserData = {
   github_programming_languages?: string[];
@@ -21,6 +22,23 @@ type UpsertUserData = BaseUpsertUserData &
         github_username?: string;
       }
   );
+
+type UrlColumns = {
+  manual_website_url?: unknown;
+  website_url?: unknown;
+  [x: string]: unknown;
+};
+
+// The URL an entry shows, as SQL's coalesce(manual_website_url, website_url) computes it, with
+// the columns in `changes` (where present) replacing those in `current`.
+export function effectiveUrl(
+  changes: UrlColumns,
+  current: UrlColumns,
+): unknown {
+  const pick = (key: keyof UrlColumns) =>
+    changes[key] !== undefined ? changes[key] : current[key];
+  return pick('manual_website_url') ?? pick('website_url') ?? null;
+}
 
 @Injectable()
 export class AppService {
@@ -43,6 +61,7 @@ export class AppService {
       )
       .join('user', 'user.id', 'user_github_programming_languages.user_id')
       .where({ is_hidden: false, status: 'approved' })
+      .whereNull('user.health_hidden_at')
       .groupBy(
         'github_programming_language.id',
         'github_programming_language.name',
@@ -80,6 +99,10 @@ export class AppService {
       fields.push('fav_user.id as favorited', 'status');
     }
 
+    if (requester?.is_admin) {
+      fields.push('health_failure', 'health_hidden_at');
+    }
+
     let query = this.knex('user')
       .count('fav_all.id as favorite_count')
       .select(...fields)
@@ -113,7 +136,10 @@ export class AppService {
         this.where('status', 'approved').orWhere('is_user_submitted', true);
       });
     } else {
-      query = query.where('status', 'approved').andWhere('user_removed', false);
+      query = query
+        .where('status', 'approved')
+        .andWhere('user_removed', false)
+        .whereNull('user.health_hidden_at');
     }
 
     if (requester) {
@@ -220,6 +246,10 @@ export class AppService {
     } else {
       userId = user[0].id;
       console.log('🟢 updating user for', data.github_username || data.id);
+      // The site health check judged the old URL, not the new one.
+      if (effectiveUrl(data, user[0]) !== effectiveUrl({}, user[0])) {
+        Object.assign(data, healthAfterUrlChange(user[0]) ?? {});
+      }
       await this.knex('user').update(data).where(whereClause);
     }
 
